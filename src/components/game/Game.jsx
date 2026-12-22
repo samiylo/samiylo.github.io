@@ -21,6 +21,47 @@ const PLATFORMS = [
   { x: 1750, y: 285, w: 180 },
 ];
 
+const TALK_RANGE = 90;
+
+const NPC = {
+  x: 1050, y: GROUND_Y, facing: -1, onGround: true, walkTime: 0,
+  shirt: "#6a4c93",
+  lines: [
+    "Hey there, traveler!",
+    "I dropped my map up on the ledges.",
+    "Think you can jump up and find it?",
+  ],
+};
+
+const isNear = (player) =>
+  Math.abs(player.x - NPC.x) < TALK_RANGE && Math.abs(player.y - NPC.y) < 40;
+
+// line = -1 means the conversation is closed
+function updateDialog(player, input, dialog) {
+  if (!isNear(player)) {
+    dialog.line = -1;
+  } else if (input.talkQueued) {
+    dialog.line = dialog.line + 1 < NPC.lines.length ? dialog.line + 1 : -1;
+  }
+  input.talkQueued = false;
+}
+
+function drawBubble(ctx, text, x, y) {
+  ctx.font = "bold 16px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(text).width + 24;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x - w / 2, y - 18, w, 36);
+  ctx.beginPath(); // little tail pointing at the speaker
+  ctx.moveTo(x - 8, y + 18);
+  ctx.lineTo(x, y + 30);
+  ctx.lineTo(x + 8, y + 18);
+  ctx.fill();
+  ctx.fillStyle = "#1f2a44";
+  ctx.fillText(text, x, y);
+}
+
 function update(player, keys, input, dt) {
   const dir = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
   player.vx = dir * MOVE_SPEED;
@@ -84,7 +125,7 @@ function drawPlayer(ctx, p) {
   ctx.stroke();
 
   // Body
-  ctx.fillStyle = "#e4572e";
+  ctx.fillStyle = p.shirt || "#e4572e";
   ctx.fillRect(-12, -52, 24, 26);
 
   // Big head, Poptropica style
@@ -105,7 +146,7 @@ function drawPlayer(ctx, p) {
   ctx.restore();
 }
 
-function draw(ctx, player) {
+function draw(ctx, player, dialog) {
   // Camera follows the player but stops at the world edges
   const camX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2));
 
@@ -137,7 +178,14 @@ function draw(ctx, player) {
     ctx.fillRect(plat.x, plat.y, plat.w, 7);
   }
 
+  drawPlayer(ctx, NPC);
   drawPlayer(ctx, player);
+
+  if (dialog.line >= 0) {
+    drawBubble(ctx, NPC.lines[dialog.line], NPC.x, NPC.y - 128);
+  } else if (isNear(player)) {
+    drawBubble(ctx, "Press E to talk", NPC.x, NPC.y - 128);
+  }
   ctx.restore();
 }
 
@@ -154,13 +202,15 @@ export default function Game() {
       facing: 1, onGround: true, walkTime: 0,
     };
     const keys = new Set();
-    const input = { jumpQueued: false };
+    const input = { jumpQueued: false, talkQueued: false };
+    const dialog = { line: -1 };
 
     const onKeyDown = (e) => {
       if (e.code === "Space") {
         e.preventDefault(); // stop the page from scrolling
         if (!e.repeat) input.jumpQueued = true;
       }
+      if (e.code === "KeyE" && !e.repeat) input.talkQueued = true;
       keys.add(e.code);
     };
     const onKeyUp = (e) => keys.delete(e.code);
@@ -178,7 +228,8 @@ export default function Game() {
       const dt = Math.min((now - last) / 1000, 0.033);
       last = now;
       update(player, keys, input, dt);
-      draw(ctx, player);
+      updateDialog(player, input, dialog);
+      draw(ctx, player, dialog);
       frameId = requestAnimationFrame(loop);
     };
     frameId = requestAnimationFrame(loop);
@@ -196,7 +247,7 @@ export default function Game() {
       ref={canvasRef}
       width={VIEW_W}
       height={VIEW_H}
-      aria-label="Game. Press A and D to move, spacebar to jump."
+      aria-label="Game. Press A and D to move, spacebar to jump, E to talk."
       style={{ display: "block", width: "100%", maxWidth: VIEW_W, margin: "0 auto" }}
     />
   );
