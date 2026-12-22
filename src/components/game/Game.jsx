@@ -33,15 +33,55 @@ const NPC = {
   ],
 };
 
+const THANKS_LINES = ["My map! You found it!", "You're a real explorer."];
+const DONE_LINES = ["Thanks again, friend!"];
+
+// The collectible, resting on the highest ledge (y = its bottom edge)
+const MAP_ITEM = { x: 910, y: 130 };
+
+// Picks up the map when the player touches it
+function updateQuest(player, quest) {
+  if (
+    !quest.hasMap &&
+    Math.abs(player.x - MAP_ITEM.x) < 30 &&
+    Math.abs(player.y - MAP_ITEM.y) < 40
+  ) {
+    quest.hasMap = true;
+  }
+}
+
+function drawMap(ctx, x, y) {
+  ctx.fillStyle = "#f7e3a1";
+  ctx.fillRect(x - 16, y - 24, 32, 22);
+  ctx.strokeStyle = "#8b5a2b";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - 16, y - 24, 32, 22);
+  ctx.strokeStyle = "#e4572e"; // X marks the spot
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y - 18);
+  ctx.lineTo(x + 10, y - 9);
+  ctx.moveTo(x + 10, y - 18);
+  ctx.lineTo(x + 2, y - 9);
+  ctx.stroke();
+}
+
 const isNear = (player) =>
   Math.abs(player.x - NPC.x) < TALK_RANGE && Math.abs(player.y - NPC.y) < 40;
 
 // line = -1 means the conversation is closed
-function updateDialog(player, input, dialog) {
+function updateDialog(player, input, dialog, quest) {
   if (!isNear(player)) {
     dialog.line = -1;
   } else if (input.talkQueued) {
-    dialog.line = dialog.line + 1 < NPC.lines.length ? dialog.line + 1 : -1;
+    if (dialog.line === -1) {
+      // Choose the conversation based on quest progress
+      if (quest.done) dialog.lines = DONE_LINES;
+      else if (quest.hasMap) {
+        dialog.lines = THANKS_LINES;
+        quest.done = true;
+      } else dialog.lines = NPC.lines;
+    }
+    dialog.line = dialog.line + 1 < dialog.lines.length ? dialog.line + 1 : -1;
   }
   input.talkQueued = false;
 }
@@ -146,7 +186,7 @@ function drawPlayer(ctx, p) {
   ctx.restore();
 }
 
-function draw(ctx, player, dialog) {
+function draw(ctx, player, dialog, quest) {
   // Camera follows the player but stops at the world edges
   const camX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2));
 
@@ -178,15 +218,20 @@ function draw(ctx, player, dialog) {
     ctx.fillRect(plat.x, plat.y, plat.w, 7);
   }
 
+  if (!quest.hasMap) drawMap(ctx, MAP_ITEM.x, MAP_ITEM.y);
+
   drawPlayer(ctx, NPC);
   drawPlayer(ctx, player);
 
   if (dialog.line >= 0) {
-    drawBubble(ctx, NPC.lines[dialog.line], NPC.x, NPC.y - 128);
+    drawBubble(ctx, dialog.lines[dialog.line], NPC.x, NPC.y - 128);
   } else if (isNear(player)) {
     drawBubble(ctx, "Press E to talk", NPC.x, NPC.y - 128);
   }
   ctx.restore();
+
+  // Inventory (screen coordinates, so it stays put as the camera moves)
+  if (quest.hasMap && !quest.done) drawMap(ctx, 30, 40);
 }
 
 export default function Game() {
@@ -203,7 +248,8 @@ export default function Game() {
     };
     const keys = new Set();
     const input = { jumpQueued: false, talkQueued: false };
-    const dialog = { line: -1 };
+    const dialog = { line: -1, lines: NPC.lines };
+    const quest = { hasMap: false, done: false };
 
     const onKeyDown = (e) => {
       if (e.code === "Space") {
@@ -228,8 +274,9 @@ export default function Game() {
       const dt = Math.min((now - last) / 1000, 0.033);
       last = now;
       update(player, keys, input, dt);
-      updateDialog(player, input, dialog);
-      draw(ctx, player, dialog);
+      updateQuest(player, quest);
+      updateDialog(player, input, dialog, quest);
+      draw(ctx, player, dialog, quest);
       frameId = requestAnimationFrame(loop);
     };
     frameId = requestAnimationFrame(loop);
