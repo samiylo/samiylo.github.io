@@ -11,6 +11,16 @@ const MOVE_SPEED = 260;   // units per second
 const JUMP_SPEED = 620;   // initial upward velocity
 const GRAVITY = 1600;     // units per second squared
 
+// One-way platforms: x = left edge, y = top surface, w = width
+const PLATFORMS = [
+  { x: 380, y: 290, w: 160 },
+  { x: 600, y: 210, w: 140 },
+  { x: 820, y: 130, w: 180 },
+  { x: 1200, y: 280, w: 220 },
+  { x: 1500, y: 195, w: 120 },
+  { x: 1750, y: 285, w: 180 },
+];
+
 function update(player, keys, input, dt) {
   const dir = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
   player.vx = dir * MOVE_SPEED;
@@ -22,6 +32,8 @@ function update(player, keys, input, dt) {
   }
   input.jumpQueued = false;
 
+  const prevY = player.y;
+  player.onGround = false;
   player.vy += GRAVITY * dt;
   player.x += player.vx * dt;
   player.y += player.vy * dt;
@@ -31,6 +43,18 @@ function update(player, keys, input, dt) {
     player.y = GROUND_Y;
     player.vy = 0;
     player.onGround = true;
+  }
+
+  // Platform collision: only land when falling onto the top surface
+  const reach = player.width / 4;
+  for (const plat of PLATFORMS) {
+    const overlaps =
+      player.x + reach > plat.x && player.x - reach < plat.x + plat.w;
+    if (overlaps && player.vy >= 0 && prevY <= plat.y && player.y >= plat.y) {
+      player.y = plat.y;
+      player.vy = 0;
+      player.onGround = true;
+    }
   }
 
   // Keep the player inside the world
@@ -105,6 +129,13 @@ function draw(ctx, player) {
   ctx.fillRect(0, GROUND_Y, WORLD_W, VIEW_H - GROUND_Y);
   ctx.fillStyle = "#4caf50";
   ctx.fillRect(0, GROUND_Y, WORLD_W, 16);
+
+  for (const plat of PLATFORMS) {
+    ctx.fillStyle = "#8b5a2b";
+    ctx.fillRect(plat.x, plat.y, plat.w, 18);
+    ctx.fillStyle = "#4caf50";
+    ctx.fillRect(plat.x, plat.y, plat.w, 7);
+  }
 
   drawPlayer(ctx, player);
   ctx.restore();
