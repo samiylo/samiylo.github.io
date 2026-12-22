@@ -1,0 +1,58 @@
+.po { min-height: 560px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; background: radial-gradient(circle at 50% 40%, #3b2a78, #120d2b 70%); color: #fff;
+  font-family: system-ui, sans-serif; overflow: hidden; padding: 24px; }
+.po button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+.po button:focus-visible { outline: 3px solid #7df9ff; outline-offset: 6px; }
+
+.po .pack { position: relative; width: 240px; height: 360px; touch-action: none; user-select: none;
+  animation: float 3s ease-in-out infinite; }
+.pack .strip, .pack .body, .pack .glow { position: absolute; left: 0; right: 0; }
+.pack .strip { top: 0; height: 56px; background: repeating-linear-gradient(90deg, #ffd166 0 6px, #f4a62a 6px 12px);
+  border-radius: 10px 10px 0 0; transform-origin: right bottom; }
+.pack .glow { top: 48px; height: 16px; background: #fff; box-shadow: 0 0 40px 20px #ffe8a3; }
+.pack .body { top: 56px; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  background: linear-gradient(135deg, #7b2ff7, #f107a3 55%, #ffb340); border-radius: 0 0 14px 14px; }
+.pack b { font-size: 30px; }
+.pack.opening { animation: shake .35s linear 2; }
+.pack.opening .strip { transition: .5s ease-in; transform: translate(120%, -220px) rotate(50deg) !important; opacity: 0; }
+.pack.opening .body { animation: drop .45s .45s ease-in forwards; }
+.pack.opening .glow { animation: burst .5s .4s ease-out forwards; }
+
+.stage { position: relative; width: 240px; height: 340px; perspective: 900px; animation: rise .5s ease-out; }
+.under, .po .slot, .inner, .face { position: absolute; inset: 0; border-radius: 16px; }
+.under { transform: translate(8px, 8px); background: #2a1d5c; }
+.po .slot { transition: transform .12s; transform-style: preserve-3d; }
+.po .slot.rare { box-shadow: 0 0 40px 8px #37b6ff; }
+.po .slot.legendary { box-shadow: 0 0 60px 18px #ffc83d; animation: pulse 1.2s ease-in-out infinite alternate; }
+.inner { transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
+.inner.flip { transform: rotateY(180deg); }
+.face { backface-visibility: hidden; -webkit-backface-visibility: hidden; box-sizing: border-box; overflow: hidden; }
+.back { display: grid; place-items: center; font-size: 72px; background: #241852; border: 8px solid #ffd166; }
+.front { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center;
+  justify-content: space-between; padding: 18px; border: 8px solid #cfd3e6; background: #30324a;
+  text-transform: capitalize; }
+.front.rare { border-color: #37b6ff; background: #123a63; }
+.front.legendary { border-color: #ffd166; background: #5a3b0c; }
+.front.legendary::after, .front.rare::after { content: ""; position: absolute; inset: 0; mix-blend-mode: overlay;
+  background: linear-gradient(115deg, transparent 30%, #fff 45%, #7df9ff 52%, #ff7de9 58%, transparent 70%);
+  background-size: 300% 100%; animation: shine 2.2s linear infinite; }
+.art { font-size: 100px; }
+
+.grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 640px; }
+.mini { position: relative; width: 140px; height: 200px; animation: rise .4s ease-out both; }
+.mini .front { transform: none; font-size: 13px; padding: 10px; border-width: 5px; }
+.mini .art { font-size: 56px; }
+.po .again { padding: 12px 24px; border-radius: 999px; background: #ffd166; color: #241852; font-weight: 700; }
+
+@keyframes float { 50% { transform: translateY(-10px) rotate(1deg); } }
+@keyframes shake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes drop { to { transform: translateY(600px); opacity: 0; } }
+@keyframes burst { 50% { transform: scale(3, 8); opacity: 1; } to { transform: scale(5, 20); opacity: 0; } }
+@keyframes rise { from { transform: translateY(80px) scale(.7); opacity: 0; } }
+@keyframes pulse { to { box-shadow: 0 0 90px 30px #ff9f1c; } }
+@keyframes shine { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .po *, .po *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important; transition: none !important; }
+}

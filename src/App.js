@@ -12,6 +12,7 @@ import { Miro } from './components/features/vector/Miro';
 import { Footer } from "./components/layout/Footer";
 import FloatingShapes from './components/common/FloatingShapes';
 import RouletteEmbed from './components/features/roulette/RouletteEmbed';
+import PackOpening from './components/PackOpening';
 import Spa1AnalysisMobile from './components/features/hft/Spa1AnalysisMobile';
 import { AgentDashboard } from './components/features/agents/AgentDashboard';
 import SkateboardGame from './components/features/skateboard/SkateboardGame';
@@ -76,6 +77,9 @@ function App() {
 
             {/* Miro route */}
             <Route path='/miro' element={<Miro />} /> 
+
+            {/* Pack Opening route */}
+            <Route path='/open-cards' element={<PackOpening />} /> 
 
             {/* Robots Chart route */}
             <Route path='/robots' element={<><RoboticArmChart /> <HumanoidRobotChart /></>} /> 
