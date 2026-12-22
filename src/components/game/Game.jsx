@@ -1,0 +1,172 @@
+import { useEffect, useRef } from "react";
+
+// Screen and world size (in game units; the canvas scales to fit its container)
+const VIEW_W = 800;
+const VIEW_H = 450;
+const WORLD_W = 2400;
+const GROUND_Y = 370;
+
+// Tune these to change how the game feels
+const MOVE_SPEED = 260;   // units per second
+const JUMP_SPEED = 620;   // initial upward velocity
+const GRAVITY = 1600;     // units per second squared
+
+function update(player, keys, input, dt) {
+  const dir = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
+  player.vx = dir * MOVE_SPEED;
+  if (dir !== 0) player.facing = dir;
+
+  if (input.jumpQueued && player.onGround) {
+    player.vy = -JUMP_SPEED;
+    player.onGround = false;
+  }
+  input.jumpQueued = false;
+
+  player.vy += GRAVITY * dt;
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  // Ground collision (player.y is the position of the feet)
+  if (player.y >= GROUND_Y) {
+    player.y = GROUND_Y;
+    player.vy = 0;
+    player.onGround = true;
+  }
+
+  // Keep the player inside the world
+  const half = player.width / 2;
+  player.x = Math.max(half, Math.min(WORLD_W - half, player.x));
+
+  // Walk animation timer
+  player.walkTime = dir !== 0 && player.onGround ? player.walkTime + dt : 0;
+}
+
+function drawPlayer(ctx, p) {
+  const swing = Math.sin(p.walkTime * 12) * 10;
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.facing, 1); // flip when facing left
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#1f2a44";
+  ctx.lineWidth = 8;
+
+  // Legs (tucked while jumping)
+  ctx.beginPath();
+  ctx.moveTo(-5, -28);
+  ctx.lineTo(p.onGround ? -5 - swing : -12, p.onGround ? -4 : -10);
+  ctx.moveTo(5, -28);
+  ctx.lineTo(p.onGround ? 5 + swing : 14, p.onGround ? -4 : -12);
+  ctx.stroke();
+
+  // Body
+  ctx.fillStyle = "#e4572e";
+  ctx.fillRect(-12, -52, 24, 26);
+
+  // Big head, Poptropica style
+  ctx.fillStyle = "#f3c29b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, -72, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Eyes
+  ctx.fillStyle = "#1f2a44";
+  ctx.beginPath();
+  ctx.arc(4, -74, 3, 0, Math.PI * 2);
+  ctx.arc(14, -74, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function draw(ctx, player) {
+  // Camera follows the player but stops at the world edges
+  const camX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2));
+
+  // Sky
+  ctx.fillStyle = "#8fd3f4";
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  // Distant hills scroll slower than the ground (parallax)
+  ctx.fillStyle = "#a8d88f";
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.arc(i * 330 - camX * 0.4, GROUND_Y + 60, 180, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Everything below is in world coordinates
+  ctx.save();
+  ctx.translate(-camX, 0);
+
+  ctx.fillStyle = "#8b5a2b";
+  ctx.fillRect(0, GROUND_Y, WORLD_W, VIEW_H - GROUND_Y);
+  ctx.fillStyle = "#4caf50";
+  ctx.fillRect(0, GROUND_Y, WORLD_W, 16);
+
+  drawPlayer(ctx, player);
+  ctx.restore();
+}
+
+export default function Game() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+
+    // Game state lives outside React state so we don't re-render every frame
+    const player = {
+      x: 200, y: GROUND_Y, vx: 0, vy: 0, width: 44,
+      facing: 1, onGround: true, walkTime: 0,
+    };
+    const keys = new Set();
+    const input = { jumpQueued: false };
+
+    const onKeyDown = (e) => {
+      if (e.code === "Space") {
+        e.preventDefault(); // stop the page from scrolling
+        if (!e.repeat) input.jumpQueued = true;
+      }
+      keys.add(e.code);
+    };
+    const onKeyUp = (e) => keys.delete(e.code);
+    const onBlur = () => keys.clear(); // avoid "stuck" keys after alt-tab
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+
+    let frameId;
+    let last = performance.now();
+
+    const loop = (now) => {
+      // Cap dt so the player doesn't teleport after a background tab
+      const dt = Math.min((now - last) / 1000, 0.033);
+      last = now;
+      update(player, keys, input, dt);
+      draw(ctx, player);
+      frameId = requestAnimationFrame(loop);
+    };
+    frameId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={VIEW_W}
+      height={VIEW_H}
+      aria-label="Game. Press A and D to move, spacebar to jump."
+      style={{ display: "block", width: "100%", maxWidth: VIEW_W, margin: "0 auto" }}
+    />
+  );
+}
